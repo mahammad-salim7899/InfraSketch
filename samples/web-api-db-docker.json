@@ -1,0 +1,50 @@
+{
+  "format": "docker",
+  "nodes": [
+    {
+      "id": "web-1",
+      "type": "infraNode",
+      "data": {
+        "type": "web",
+        "label": "Web App",
+        "serviceName": "web",
+        "image": "node:20-alpine",
+        "port": 3000
+      }
+    },
+    {
+      "id": "api-1",
+      "type": "infraNode",
+      "data": {
+        "type": "api",
+        "label": "API Server",
+        "serviceName": "api",
+        "image": "python:3.12-slim",
+        "port": 8000
+      }
+    },
+    {
+      "id": "db-1",
+      "type": "infraNode",
+      "data": {
+        "type": "database",
+        "label": "Postgres",
+        "serviceName": "db",
+        "image": "postgres:16-alpine",
+        "port": 5432
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "web-api",
+      "source": "web-1",
+      "target": "api-1"
+    },
+    {
+      "id": "api-db",
+      "source": "api-1",
+      "target": "db-1"
+    }
+  ]
+}

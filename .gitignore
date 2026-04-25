@@ -1,6 +1,24 @@
+# Dependencies
 .npm-cache/
 node_modules/
+
+# Build output
 dist/
+
+# Environment
 .env
 .env.*
 !.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.ruff_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+

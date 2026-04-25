@@ -157,6 +157,17 @@
   margin-bottom: 14px;
 }
 
+.code-panel .panel-heading {
+  margin-bottom: 0;
+}
+
+.generation-status {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+  margin: -6px 0 0;
+}
+
 .component-list {
   display: grid;
   gap: 10px;
@@ -190,6 +201,63 @@
   place-items: center;
   border: 1px solid #e2e8f0;
   flex: 0 0 auto;
+}
+
+.saved-list {
+  margin-top: 20px;
+}
+
+.saved-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-bottom: 12px;
+}
+
+.saved-empty {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.saved-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.saved-name {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: #172033;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.saved-name:hover {
+  color: #0f766e;
+}
+
+.delete-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  padding: 0;
 }
 
 .component-button span:nth-child(2) {

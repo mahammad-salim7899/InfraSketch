@@ -1,16 +1,50 @@
-# React + Vite
+# InfraSketch Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The frontend is a Vite + React app that provides the visual canvas and local diagram workflow for InfraSketch.
 
-Currently, two official plugins are available:
+## What it does
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Renders a drag-and-drop infrastructure canvas with React Flow
+- Lets users add Web, API, Database, Cache, Queue, and Storage components
+- Connects nodes with edges to define dependencies
+- Sends `POST /generate` requests to the backend API
+- Falls back to local YAML generation when the backend is unavailable
+- Saves and loads diagrams in browser local storage
+- Shows generated YAML in a preview panel and allows downloading it
 
-## React Compiler
+## Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Use PowerShell and `npm.cmd` if your environment blocks plain `npm`.
 
-## Expanding the ESLint configuration
+```powershell
+cd E:\InfraSketch\frontend
+npm.cmd install
+npm.cmd run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Open the app at:
+
+```text
+http://localhost:5173
+```
+
+## Build
+
+```powershell
+cd E:\InfraSketch\frontend
+npm.cmd run build
+```
+
+## Environment
+
+The frontend reads the backend URL from:
+
+```text
+VITE_API_URL=http://localhost:8000
+```
+
+If not set, it defaults to `http://localhost:8000`.
+
+## Notes
+
+The frontend currently uses a local browser storage save/load feature for diagrams. Backend generation is optional and the app will fall back to local YAML generation if the API is unavailable.

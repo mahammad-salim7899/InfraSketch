@@ -1,0 +1,50 @@
+{
+  "format": "docker",
+  "nodes": [
+    {
+      "id": "api-1",
+      "type": "infraNode",
+      "data": {
+        "type": "api",
+        "label": "Media API",
+        "serviceName": "media-api",
+        "image": "python:3.12-slim",
+        "port": 8000
+      }
+    },
+    {
+      "id": "storage-1",
+      "type": "infraNode",
+      "data": {
+        "type": "storage",
+        "label": "Object Storage",
+        "serviceName": "minio",
+        "image": "minio/minio:latest",
+        "port": 9000
+      }
+    },
+    {
+      "id": "db-1",
+      "type": "infraNode",
+      "data": {
+        "type": "database",
+        "label": "Metadata DB",
+        "serviceName": "metadata-db",
+        "image": "postgres:16-alpine",
+        "port": 5432
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "api-storage",
+      "source": "api-1",
+      "target": "storage-1"
+    },
+    {
+      "id": "api-db",
+      "source": "api-1",
+      "target": "db-1"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "format": "kubernetes",
+  "nodes": [
+    {
+      "id": "web-1",
+      "type": "infraNode",
+      "data": {
+        "type": "web",
+        "label": "Frontend",
+        "serviceName": "frontend",
+        "image": "node:20-alpine",
+        "port": 3000
+      }
+    },
+    {
+      "id": "api-1",
+      "type": "infraNode",
+      "data": {
+        "type": "api",
+        "label": "Backend API",
+        "serviceName": "backend",
+        "image": "python:3.12-slim",
+        "port": 8000
+      }
+    },
+    {
+      "id": "cache-1",
+      "type": "infraNode",
+      "data": {
+        "type": "cache",
+        "label": "Redis",
+        "serviceName": "redis",
+        "image": "redis:7-alpine",
+        "port": 6379
+      }
+    },
+    {
+      "id": "queue-1",
+      "type": "infraNode",
+      "data": {
+        "type": "queue",
+        "label": "RabbitMQ",
+        "serviceName": "queue",
+        "image": "rabbitmq:3-management-alpine",
+        "port": 5672
+      }
+    },
+    {
+      "id": "db-1",
+      "type": "infraNode",
+      "data": {
+        "type": "database",
+        "label": "Postgres",
+        "serviceName": "postgres",
+        "image": "postgres:16-alpine",
+        "port": 5432
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "frontend-backend",
+      "source": "web-1",
+      "target": "api-1"
+    },
+    {
+      "id": "backend-postgres",
+      "source": "api-1",
+      "target": "db-1"
+    },
+    {
+      "id": "backend-redis",
+      "source": "api-1",
+      "target": "cache-1"
+    },
+    {
+      "id": "backend-queue",
+      "source": "api-1",
+      "target": "queue-1"
+    }
+  ]
+}
