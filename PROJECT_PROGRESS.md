@@ -170,7 +170,40 @@ dist/
 
 ## Recommended Next Step
 
-Step 2 should be the backend:
+## Step 2 In Progress: Fuller Frontend Flow
+
+Expanded the frontend from a single MVP editor screen into a fuller demo product flow:
+
+- Demo login/signup screen
+- Dashboard of saved diagrams
+- Browser-history paths for `/login`, `/dashboard`, and `/editor/:id`
+- Local browser storage for saved diagrams until Supabase is added
+- Create, open, duplicate, delete, and save diagram actions
+- Upgraded editor toolbar
+- Drag from component palette onto the React Flow canvas
+- Click-to-add component fallback
+- Node inspector for label, service name, image, and port
+- Monaco Editor restored for YAML preview
+- Existing Docker Compose / Kubernetes generation and download remain available
+
+Updated files:
+
+```text
+frontend/index.html
+frontend/src/App.jsx
+frontend/src/App.css
+```
+
+Verification note:
+
+- `npm.cmd run lint` and `npm.cmd run build` are currently blocked in this environment before the app code is read.
+- Error: Node tries to inspect `C:\Users\moham` and fails with `EPERM: operation not permitted`.
+- Retried after granting parent-folder read access and through `cmd /c`; the same Node startup error remains.
+- This appears to be a local Windows/sandbox runtime permission issue, not a frontend source error.
+
+## Recommended Next Step
+
+Step 3 should be the backend:
 
 - Create `backend/`
 - Add FastAPI
