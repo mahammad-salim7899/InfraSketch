@@ -36,10 +36,9 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react'
+import { isSupabaseConfigured, supabase } from './lib/supabase'
 import '@xyflow/react/dist/style.css'
 import './App.css'
-
-const STORAGE_KEY = 'infrasketch-diagrams'
 
 const componentTypes = [
   {
@@ -118,18 +117,6 @@ const initialEdges = [
   { id: 'api-db', source: 'api-1', target: 'database-1', animated: true },
 ]
 
-const starterDiagrams = [
-  {
-    id: 'starter-api-stack',
-    name: 'API Stack',
-    format: 'docker',
-    nodes: initialNodes,
-    edges: initialEdges,
-    generatedCode: '',
-    updatedAt: new Date().toISOString(),
-  },
-]
-
 function reviveNode(node) {
   const component = componentTypes.find((item) => item.type === node.data?.type)
 
@@ -152,21 +139,8 @@ function reviveDiagram(diagram) {
 }
 
 function normalizeDiagrams(value) {
-  const diagrams = Array.isArray(value) && value.length ? value : starterDiagrams
+  const diagrams = Array.isArray(value) ? value : []
   return diagrams.map(reviveDiagram)
-}
-
-function loadDiagrams() {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY))
-    return normalizeDiagrams(saved)
-  } catch {
-    return starterDiagrams
-  }
-}
-
-function saveDiagrams(diagrams) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(diagrams))
 }
 
 function readRoute() {
@@ -307,8 +281,39 @@ spec:
     .join('---\n')
 }
 
-function LoginView({ onLogin }) {
+function toDiagramRow(diagram, userId) {
+  return {
+    user_id: userId,
+    name: diagram.name,
+    diagram_json: {
+      nodes: diagram.nodes,
+      edges: diagram.edges,
+    },
+    generated_code: diagram.generatedCode || null,
+    output_format: diagram.format,
+    last_generated_at: diagram.generatedCode ? new Date().toISOString() : null,
+  }
+}
+
+function fromDiagramRow(row) {
+  return reviveDiagram({
+    id: row.id,
+    name: row.name,
+    format: row.output_format,
+    nodes: Array.isArray(row.diagram_json?.nodes) ? row.diagram_json.nodes : [],
+    edges: Array.isArray(row.diagram_json?.edges) ? row.diagram_json.edges : [],
+    generatedCode: row.generated_code || '',
+    updatedAt: row.updated_at,
+    createdAt: row.created_at,
+  })
+}
+
+function LoginView({ onSubmit, authError, authPending }) {
   const [mode, setMode] = useState('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  const submitLabel = mode === 'login' ? 'Log in' : 'Sign up'
 
   return (
     <main className="auth-screen">
@@ -335,21 +340,32 @@ function LoginView({ onLogin }) {
         <div className="auth-card">
           <div>
             <h2>{mode === 'login' ? 'Welcome back' : 'Create workspace'}</h2>
-            <p>Open your diagrams and continue shaping deployable infrastructure.</p>
+            <p>
+              {isSupabaseConfigured
+                ? 'Open your diagrams and continue shaping deployable infrastructure.'
+                : 'Add your Supabase URL and anon key to start using auth and saved diagrams.'}
+            </p>
           </div>
 
           <label>
             Email
-            <input type="email" defaultValue="demo@infrasketch.dev" />
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
           <label>
             Password
-            <input type="password" defaultValue="password" />
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </label>
 
-          <button className="primary-button wide" type="button" onClick={onLogin}>
+          {authError ? <p className="muted">{authError}</p> : null}
+
+          <button
+            className="primary-button wide"
+            type="button"
+            disabled={!isSupabaseConfigured || authPending}
+            onClick={() => onSubmit({ mode, email, password })}
+          >
             <Check size={18} />
-            {mode === 'login' ? 'Log in' : 'Sign up'}
+            {authPending ? 'Please wait...' : submitLabel}
           </button>
 
           <button
@@ -374,7 +390,7 @@ function DashboardView({ diagrams, onCreate, onDelete, onDuplicate, onOpen, onLo
         <div className="dashboard-title">
           <div>
             <h2>Diagrams</h2>
-            <p>Saved locally for the demo until Supabase is connected.</p>
+            <p>Your saved infrastructure diagrams from Supabase.</p>
           </div>
           <button className="primary-button" type="button" onClick={onCreate}>
             <Plus size={18} />
@@ -382,31 +398,49 @@ function DashboardView({ diagrams, onCreate, onDelete, onDuplicate, onOpen, onLo
           </button>
         </div>
 
-        <div className="diagram-grid">
-          {diagrams.map((diagram) => (
-            <article className="diagram-card" key={diagram.id}>
-              <div className="diagram-preview">
-                <span>{diagram.nodes.length} nodes</span>
-                <span>{diagram.edges.length} links</span>
-              </div>
-              <div className="diagram-card-body">
-                <h3>{diagram.name}</h3>
-                <p>{diagram.format === 'docker' ? 'Docker Compose' : 'Kubernetes'} output</p>
-              </div>
-              <div className="card-actions">
-                <button className="secondary-button" type="button" onClick={() => onOpen(diagram.id)}>
-                  Open
-                </button>
-                <button className="icon-button" type="button" onClick={() => onDuplicate(diagram.id)} title="Duplicate">
-                  <Copy size={17} />
-                </button>
-                <button className="icon-button" type="button" onClick={() => onDelete(diagram.id)} title="Delete">
-                  <Trash2 size={17} />
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+        {diagrams.length ? (
+          <div className="diagram-grid">
+            {diagrams.map((diagram) => (
+              <article className="diagram-card" key={diagram.id}>
+                <div className="diagram-preview">
+                  <span>{diagram.nodes.length} nodes</span>
+                  <span>{diagram.edges.length} links</span>
+                </div>
+                <div className="diagram-card-body">
+                  <h3>{diagram.name}</h3>
+                  <p>{diagram.format === 'docker' ? 'Docker Compose' : 'Kubernetes'} output</p>
+                  <p style={{ fontSize: '12px', color: '#888' }}>
+                    {new Date(diagram.updatedAt).toLocaleString('en-IN', {
+                       timeZone: 'Asia/Kolkata'
+                         })}
+                  </p>
+                  
+   
+
+
+                </div>
+                <div className="card-actions">
+                  <button className="secondary-button" type="button" onClick={() => onOpen(diagram.id)}>
+                    Open
+                  </button>
+                  <button className="icon-button" type="button" onClick={() => onDuplicate(diagram.id)} title="Duplicate">
+                    <Copy size={17} />
+                  </button>
+                  <button className="icon-button" type="button" onClick={() => onDelete(diagram.id)} title="Delete">
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="diagram-card">
+            <div className="diagram-card-body">
+              <h3>No diagrams yet</h3>
+              <p>Create your first architecture and it will be stored in Supabase.</p>
+            </div>
+          </div>
+        )}
       </section>
     </main>
   )
@@ -449,26 +483,17 @@ function EditorRoute(props) {
 }
 
 function EditorView({ diagram, onBack, onLogout, onSave }) {
-  const [name, setName] = useState(diagram.name)
+  const [name, setName] = useState(() => diagram.name)
   const [nodes, setNodes, onNodesChange] = useNodesState(diagram.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(diagram.edges)
-  const [format, setFormat] = useState(diagram.format)
-  const [generatedCode, setGeneratedCode] = useState(diagram.generatedCode || '')
+  const [format, setFormat] = useState(() => diagram.format)
+  const [generatedCode, setGeneratedCode] = useState(() => diagram.generatedCode || '')
   const [isGenerating, setIsGenerating] = useState(false)
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const { screenToFlowPosition } = useReactFlow()
 
   const nodeTypes = useMemo(() => ({ infraNode: InfraNode }), [])
   const selectedNode = nodes.find((node) => node.id === selectedNodeId)
-
-  useEffect(() => {
-    setName(diagram.name)
-    setNodes(diagram.nodes)
-    setEdges(diagram.edges)
-    setFormat(diagram.format)
-    setGeneratedCode(diagram.generatedCode || '')
-    setSelectedNodeId(null)
-  }, [diagram, setEdges, setNodes])
 
   const addComponent = useCallback(
     (component, position) => {
@@ -726,10 +751,13 @@ function EditorView({ diagram, onBack, onLogout, onSave }) {
 }
 
 function App() {
-  const [isAuthed, setIsAuthed] = useState(false)
+  const [session, setSession] = useState(null)
   const [route, setRoute] = useState(readRoute)
-  const [activeDiagramId, setActiveDiagramId] = useState('starter-api-stack')
-  const [diagrams, setDiagrams] = useState(loadDiagrams)
+  const [diagrams, setDiagrams] = useState([])
+  const [authPending, setAuthPending] = useState(isSupabaseConfigured)
+  const [diagramsLoading, setDiagramsLoading] = useState(false)
+  const [authError, setAuthError] = useState('')
+  const [dataError, setDataError] = useState('')
 
   useEffect(() => {
     const syncRoute = () => setRoute(readRoute())
@@ -739,30 +767,97 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!isAuthed && route.name !== 'login') {
+    if (authPending) {
+      return
+    }
+
+    if (!session && route.name !== 'login') {
       pushRoute('/login')
     }
 
-    if (isAuthed && route.name === 'login') {
+    if (session && route.name === 'login') {
       pushRoute('/dashboard')
     }
-  }, [isAuthed, route.name])
+  }, [authPending, session, route.name])
 
   useEffect(() => {
-    if (route.name === 'editor' && route.id) {
-      setActiveDiagramId(route.id)
+    if (!isSupabaseConfigured || !supabase) {
+      return
     }
-  }, [route])
+
+    let isMounted = true
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!isMounted) return
+
+      if (error) {
+        setAuthError(error.message)
+      }
+
+      setSession(data.session ?? null)
+      setAuthPending(false)
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!isMounted) return
+      setSession(nextSession ?? null)
+      setAuthPending(false)
+    })
+
+    return () => {
+      isMounted = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   useEffect(() => {
-    saveDiagrams(diagrams)
-  }, [diagrams])
+    if (!session || !supabase) {
+      return
+    }
 
-  const activeDiagram = diagrams.find((diagram) => diagram.id === activeDiagramId) || diagrams[0]
+    let isMounted = true
 
-  const createDiagram = () => {
+    const loadDiagrams = async () => {
+      setDiagramsLoading(true)
+      setDataError('')
+
+      const { data, error } = await supabase
+        .from('diagrams')
+        .select('id, name, diagram_json, generated_code, output_format, created_at, updated_at')
+        .order('updated_at', { ascending: false })
+
+      if (!isMounted) {
+        return
+      }
+
+      if (error) {
+        setDataError(error.message)
+        setDiagrams([])
+        setDiagramsLoading(false)
+        return
+      }
+
+      const nextDiagrams = normalizeDiagrams(data.map(fromDiagramRow))
+
+      setDiagrams(nextDiagrams)
+      setDiagramsLoading(false)
+    }
+
+    loadDiagrams()
+
+    return () => {
+      isMounted = false
+    }
+  }, [session])
+
+  const activeDiagram = diagrams.find((diagram) => diagram.id === route.id) || null
+
+  const createDiagram = async () => {
+    if (!session || !supabase) return
+
     const diagram = {
-      id: `diagram-${Date.now()}`,
       name: 'Untitled Diagram',
       format: 'docker',
       nodes: [],
@@ -771,62 +866,178 @@ function App() {
       updatedAt: new Date().toISOString(),
     }
 
-    setDiagrams((current) => [diagram, ...current])
-    setActiveDiagramId(diagram.id)
-    pushRoute(`/editor/${diagram.id}`)
+    const { data, error } = await supabase
+      .from('diagrams')
+      .insert(toDiagramRow(diagram, session.user.id))
+      .select('id, name, diagram_json, generated_code, output_format, created_at, updated_at')
+      .single()
+
+    if (error) {
+      setDataError(error.message)
+      return
+    }
+
+    const createdDiagram = fromDiagramRow(data)
+
+    setDiagrams((current) => [createdDiagram, ...current])
+    pushRoute(`/editor/${createdDiagram.id}`)
   }
 
-  const deleteDiagram = (diagramId) => {
-    setDiagrams((current) => normalizeDiagrams(current.filter((diagram) => diagram.id !== diagramId)))
+  const deleteDiagram = async (diagramId) => {
+    if (!supabase) return
+
+    const { error } = await supabase.from('diagrams').delete().eq('id', diagramId)
+
+    if (error) {
+      setDataError(error.message)
+      return
+    }
+
+    setDiagrams((current) => current.filter((diagram) => diagram.id !== diagramId))
+
+    if (route.name === 'editor' && route.id === diagramId) {
+      pushRoute('/dashboard')
+    }
   }
 
-  const duplicateDiagram = (diagramId) => {
+  const duplicateDiagram = async (diagramId) => {
+    if (!session || !supabase) return
+
     const diagram = diagrams.find((item) => item.id === diagramId)
     if (!diagram) return
 
     const copy = {
       ...diagram,
-      id: `diagram-${Date.now()}`,
       name: `${diagram.name} Copy`,
       updatedAt: new Date().toISOString(),
     }
 
-    setDiagrams((current) => [copy, ...current])
+    const { data, error } = await supabase
+      .from('diagrams')
+      .insert(toDiagramRow(copy, session.user.id))
+      .select('id, name, diagram_json, generated_code, output_format, created_at, updated_at')
+      .single()
+
+    if (error) {
+      setDataError(error.message)
+      return
+    }
+
+    setDiagrams((current) => [fromDiagramRow(data), ...current])
   }
 
-  const saveDiagram = (updatedDiagram) => {
+  const saveDiagram = async (updatedDiagram) => {
+    if (!session || !supabase) return
+
+    const { data, error } = await supabase
+      .from('diagrams')
+      .update(toDiagramRow(updatedDiagram, session.user.id))
+      .eq('id', updatedDiagram.id)
+      .select('id, name, diagram_json, generated_code, output_format, created_at, updated_at')
+      .single()
+
+    if (error) {
+      setDataError(error.message)
+      return
+    }
+
+    const savedDiagram = fromDiagramRow(data)
+
     setDiagrams((current) =>
-      current.map((diagram) => (diagram.id === updatedDiagram.id ? updatedDiagram : diagram)),
+      current.map((diagram) => (diagram.id === savedDiagram.id ? savedDiagram : diagram)),
     )
   }
 
-  if (!isAuthed) {
-    return <LoginView onLogin={() => setIsAuthed(true)} />
+  const handleAuthSubmit = async ({ mode, email, password }) => {
+    if (!supabase) {
+      setAuthError('Supabase environment variables are missing.')
+      return
+    }
+
+    setAuthPending(true)
+    setAuthError('')
+
+    const operation =
+      mode === 'login'
+        ? supabase.auth.signInWithPassword({ email, password })
+        : supabase.auth.signUp({ email, password })
+
+    const { error } = await operation
+
+    if (error) {
+      setAuthError(error.message)
+    } else if (mode === 'signup') {
+      setAuthError('Signup successful. Check your email if confirmation is enabled, then log in.')
+    }
+
+    setAuthPending(false)
+  }
+
+  const handleLogout = async () => {
+    if (!supabase) {
+      setSession(null)
+      return
+    }
+
+    await supabase.auth.signOut()
+    setSession(null)
+    setDiagrams([])
+  }
+
+  if (!isSupabaseConfigured) {
+    return <LoginView onSubmit={handleAuthSubmit} authError="Supabase is not configured." authPending={false} />
+  }
+
+  if (authPending) {
+    return <LoginView onSubmit={handleAuthSubmit} authError={authError} authPending />
+  }
+
+  if (!session) {
+    return <LoginView onSubmit={handleAuthSubmit} authError={authError} authPending={false} />
+  }
+
+  if (diagramsLoading) {
+    return (
+      <main className="page-shell">
+        <AppHeader activeView="dashboard" onLogout={handleLogout} />
+        <section className="dashboard">
+          <div className="dashboard-title">
+            <div>
+              <h2>Diagrams</h2>
+              <p>Loading your diagrams from Supabase.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    )
   }
 
   if (route.name === 'editor' && activeDiagram) {
     return (
       <EditorRoute
+        key={activeDiagram.id}
         diagram={activeDiagram}
         onBack={() => pushRoute('/dashboard')}
-        onLogout={() => setIsAuthed(false)}
+        onLogout={handleLogout}
         onSave={saveDiagram}
       />
     )
   }
 
   return (
-    <DashboardView
-      diagrams={diagrams}
-      onCreate={createDiagram}
-      onDelete={deleteDiagram}
-      onDuplicate={duplicateDiagram}
-      onOpen={(diagramId) => {
-        setActiveDiagramId(diagramId)
-        pushRoute(`/editor/${diagramId}`)
-      }}
-      onLogout={() => setIsAuthed(false)}
-    />
+    <>
+      {dataError ? <p className="muted" style={{ padding: '0 24px' }}>{dataError}</p> : null}
+      <DashboardView
+        diagrams={diagrams}
+        onCreate={createDiagram}
+        onDelete={deleteDiagram}
+        onDuplicate={duplicateDiagram}
+        onOpen={(diagramId) => {
+          pushRoute(`/editor/${diagramId}`)
+        }}
+        onLogout={handleLogout}
+      />
+    </>
   )
 }
 
